@@ -108,3 +108,22 @@ After cloning, run `pre-commit install` once to turn on the secret check.
 ## Why I built this
 
 Most of my infrastructure work isn't public, so this repo is where I can show how I approach a migration: small steps you can undo, everything in code, and proof that the safety nets actually work instead of a diagram that says they do.
+
+## Terms used here
+
+| Term | What it means |
+|---|---|
+| Cutover | The moment traffic moves from the old system to the new one. |
+| DNS | The internet's address book. It points a domain name at the server that answers it. Changing it is usually the last step of a migration. |
+| CI (continuous integration) | Checks that run automatically on every change: tests, builds and a secret scan. A change can't be merged unless they all pass. |
+| Pull request | A proposed change that gets tested, and reviewed if needed, before it joins the main branch. |
+| Terraform | A tool for describing cloud infrastructure as code, so it can be reviewed, versioned and rebuilt the same way every time. |
+| Terraform state | Terraform's record of what it has built. It lives in S3 so it can't be lost, and it's locked so two runs can't change it at once. |
+| Drift | When the real infrastructure no longer matches the code, usually because someone changed it by hand. `terraform plan` shows it. |
+| AWS Lambda | Code that runs on demand without managing a server. You pay per request. |
+| S3 | AWS file storage. |
+| SQS | A message queue. It holds work until the worker is ready, so nothing gets lost if the worker is down. |
+| Dead-letter queue (DLQ) | Where a message goes after failing several times, so it can be looked at and replayed instead of being lost. |
+| API Gateway | The public front door for the content API. |
+| IAM role | A set of permissions. Each Lambda gets its own, limited to what it needs. |
+| Runbook | Step-by-step instructions for handling a specific problem. |
