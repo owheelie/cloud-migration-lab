@@ -1,101 +1,110 @@
 # cloud-migration-lab
 
-Moving a legacy website backend off a single on-prem server and onto AWS serverless, one route at a time. All infrastructure is defined in Terraform.
+I'm moving a small website backend off a single "on-prem" server and onto AWS, one route at a time. Everything is defined in Terraform.
 
-The legacy server stays in front for the whole migration. Each route is re-pointed from the old backend to AWS at the existing nginx proxy, so every step can be reversed with a one-line change and users never see a different URL. DNS only moves once the old backend is serving nothing.
+The approach is the one I'd use on a real migration: keep the old server in front, move routes behind it one at a time, and make every step easy to undo. Users keep the same URLs the whole way through, and DNS only changes at the very end.
+
+## Where it stands
+
+| Part | Status |
+|---|---|
+| Terraform state backend | Done |
+| Content API | Done, running |
+| Ingest pipeline | Done, running, failure-tested |
+| Legacy host and route-by-route cutover | Next |
+| Jenkins pipeline | Planned |
+| Document tagging with Bedrock | Planned |
+| DNS cutover plan | Planned |
 
 ## Architecture
 
 ![Architecture diagram](docs/architecture.png)
 
-Generated from [`docs/architecture.py`](docs/architecture.py) with the [diagrams](https://diagrams.mingrammer.com) library.
-
-## Components
-
-| Component | Services | Purpose |
-|---|---|---|
-| Legacy host | EC2, nginx, Ansible | Stands in for the on-prem server and acts as the routing layer during migration |
-| Content API | API Gateway, Lambda (TypeScript), S3 | Serves headless CMS content |
-| Ingest pipeline | S3, SQS, Lambda (TypeScript) | Validates uploaded files and routes them to the correct S3 prefix; failures land in a dead-letter queue |
-| Document tagging | Amazon Bedrock | Adds tags and summaries to ingested documents |
-| Delivery | Jenkins, Ansible, Terraform | Test, plan, manual approval, apply |
-| State | S3 | Versioned, encrypted, TLS-only, native locking |
-
-## Security
-
-- No root user and no long-lived access keys. All access uses short-lived role credentials.
-- One least-privilege IAM role per function.
-- All buckets private, encrypted at rest, TLS-only.
-- Account-specific values stay out of the repository (partial backend configuration).
-- Secrets are blocked at three points: a gitleaks pre-commit hook, GitHub push protection, and a gitleaks scan in CI.
-- Dependabot raises security fixes immediately and groups routine updates monthly.
-
-## Cost
-
-- Serverless by default. No NAT gateways or load balancers.
-- EC2 hosts are short-lived and destroyed after each session.
-- Single region.
+This is where the project is heading. The legacy host, Jenkins and Bedrock aren't built yet; the table above shows what is. The diagram is generated from [`docs/architecture.py`](docs/architecture.py) with the [diagrams](https://diagrams.mingrammer.com) library, so it changes in the same pull request as the code.
 
 ## Content API
 
-`GET /api/content/{slug}` returns a page stored at `content/{slug}.json` in the content bucket.
+`GET /api/content/{slug}` returns the page stored at `content/{slug}.json` in the content bucket.
 
-```bash
+~~~bash
 curl https://<api-id>.execute-api.us-east-2.amazonaws.com/api/content/about
-```
+~~~
 
 | Status | When |
 |---|---|
 | 200 | Page found (cached for 60 seconds) |
-| 400 | Slug is not lowercase words separated by hyphens |
+| 400 | The slug isn't lowercase words separated by hyphens |
 | 404 | No page with that slug |
-| 500 | Storage error; details are logged, never returned |
-
-Run the tests and build locally:
-
-```bash
-cd services/content-api
-npm ci
-npm test
-npm run build   # also loads the bundle to catch runtime errors before deploy
-```
+| 500 | Storage error. Details go to the logs, never to the caller. |
 
 ## Ingest pipeline
 
-Upload a file to `incoming/` in the landing bucket. S3 sends an event to SQS, and the worker Lambda decides where the file goes:
+Drop a file into `incoming/` in the landing bucket. S3 sends an event to SQS, and a worker Lambda decides where it goes:
 
-| Upload | Destination |
+| Upload | Ends up in |
 |---|---|
-| `.json` with a valid `slug` and `title` | `content/<slug>.json`, served immediately by the content API |
+| `.json` with a valid `slug` and `title` | `content/<slug>.json`, served right away by the content API |
 | `.png` `.jpg` `.jpeg` `.webp` `.gif` | `assets/images/` |
 | `.pdf` | `assets/documents/` |
-| Anything else, unsafe names, files over 10 MB | Rejected and logged; not retried |
+| Anything else, unsafe names, files over 10 MB | Rejected and logged, not retried |
 
-```bash
+~~~bash
 aws s3 cp page.json s3://<landing-bucket>/incoming/page.json
-```
+~~~
 
-**Failure handling.** Bad input is rejected because retrying will not fix it. Transient errors are retried three times; then the message moves to a dead-letter queue and a CloudWatch alarm sends an email. Partial batch responses mean only the failed message is retried, not the whole batch. Recovery steps, and the results of a live failure drill, are in [the DLQ runbook](docs/runbooks/ingest-dlq.md).
+Bad input gets rejected, because retrying won't fix it. Real failures get three retries, then the message moves to a dead-letter queue and an alarm emails me. The worker reports failures per message, so one bad file doesn't send the whole batch back to the queue.
+
+I didn't want to just assume that worked, so I broke the worker on purpose: I pointed it at a bucket that doesn't exist and uploaded a valid page. It failed three times, landed in the dead-letter queue, and the alarm fired three minutes later. `terraform plan` caught the manual change, I put it back, replayed the message, and the page published. Nothing was lost. The steps and timeline are in the [DLQ runbook](docs/runbooks/ingest-dlq.md).
+
+## Security
+
+- No root user and no long-lived AWS keys. I sign in with short-lived role credentials.
+- Each Lambda has its own IAM role with only the permissions it actually uses.
+- Buckets are private, encrypted and HTTPS-only.
+- Account-specific values never go into the repo.
+- Secrets get checked three times: a gitleaks pre-commit hook, GitHub push protection, and a gitleaks scan of the full history in CI.
+- `main` only takes pull requests, and every one has to pass CI.
+- CI actions are pinned to exact commits. Dependabot keeps them and the npm packages current, without bumping anything that has to match the Lambda runtime.
+
+## Cost
+
+It costs close to nothing while idle. The Lambdas are small and run on arm64, logs are kept for seven days, there's no NAT gateway or load balancer, and any EC2 instance gets destroyed at the end of the session that needed it.
+
+## Running it yourself
+
+Each service tests and builds on its own. The build also loads the bundle, so a Lambda that would crash on startup fails here first.
+
+~~~bash
+cd services/content-api        # or services/ingest-worker
+npm ci
+npm test
+npm run build
+~~~
+
+Infrastructure is split into stacks with separate state. Apply `bootstrap/` once per account, then the others:
+
+~~~bash
+cd infra/content-api
+cp backend.hcl.example backend.hcl   # add your state bucket
+terraform init -backend-config=backend.hcl
+terraform plan
+~~~
+
+After cloning, run `pre-commit install` once to turn on the secret check.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
 | `bootstrap/` | S3 bucket for Terraform state, applied once per account |
-| `docs/` | Architecture diagram and the code that generates it |
-| `infra/content-api/` | Terraform for the content API: private bucket, least-privilege IAM role, Lambda, HTTP API |
-| `services/content-api/` | TypeScript Lambda handler, unit tests and build script |
-| `infra/ingest/` | Terraform for the ingest pipeline: landing bucket, SQS queue and DLQ, worker Lambda, DLQ alarm |
-| `services/ingest-worker/` | TypeScript worker that validates uploads and routes them to the content bucket |
-| `docs/runbooks/` | Operational runbooks, including DLQ recovery |
-| `.github/` | Secret-scanning workflow and Dependabot configuration |
+| `infra/content-api/` | Content API: private bucket, IAM role, Lambda, HTTP API |
+| `infra/ingest/` | Ingest pipeline: landing bucket, SQS queue and dead-letter queue, worker Lambda, alarm |
+| `services/content-api/` | TypeScript handler, tests and build script |
+| `services/ingest-worker/` | TypeScript worker, tests and build script |
+| `docs/` | Architecture diagram and the code that draws it |
+| `docs/runbooks/` | What to do when something breaks |
+| `.github/` | CI and Dependabot settings |
 
-## Status
+## Why I built this
 
-- [x] Terraform state backend
-- [x] Content API
-- [x] Ingest pipeline
-- [ ] Legacy host and route-by-route cutover
-- [ ] Jenkins pipeline
-- [ ] Document tagging
-- [ ] DNS cutover plan
+Most of my infrastructure work isn't public, so this repo is where I can show how I approach a migration: small steps you can undo, everything in code, and proof that the safety nets actually work instead of a diagram that says they do.
