@@ -68,7 +68,7 @@ I didn't want to just assume that worked, so I broke the worker on purpose: I po
 
 ## Cost
 
-It costs close to nothing while idle. The Lambdas are small and run on arm64, logs are kept for seven days, there's no NAT gateway or load balancer, and any EC2 instance gets destroyed at the end of the session that needed it.
+It costs close to nothing while idle. The Lambdas are small and run on arm64, logs are kept for seven days, there's no NAT gateway or load balancer, and any EC2 instance gets destroyed at the end of the session that needed it. A budget alert emails me if spending heads past $10 a month. It counts usage before credits, so a quiet drain on the credits still shows up.
 
 ## Running it yourself
 
@@ -99,6 +99,7 @@ After cloning, run `pre-commit install` once to turn on the secret check.
 | `bootstrap/` | S3 bucket for Terraform state, applied once per account |
 | `infra/content-api/` | Content API: private bucket, IAM role, Lambda, HTTP API |
 | `infra/ingest/` | Ingest pipeline: landing bucket, SQS queue and dead-letter queue, worker Lambda, alarm |
+| `infra/account/` | Account-wide guardrails: monthly budget alert |
 | `services/content-api/` | TypeScript handler, tests and build script |
 | `services/ingest-worker/` | TypeScript worker, tests and build script |
 | `docs/` | Architecture diagram and the code that draws it |

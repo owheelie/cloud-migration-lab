@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stack: [bootstrap, infra/content-api, infra/ingest]
+        stack: [bootstrap, infra/content-api, infra/ingest, infra/account]
     defaults:
       run:
         working-directory: ${{ matrix.stack }}
