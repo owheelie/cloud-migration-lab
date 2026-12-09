@@ -8,6 +8,8 @@ updates:
       - "/services/ingest-worker"
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       npm-dependencies:
         patterns: ["*"]
@@ -21,11 +23,22 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
+    ignore:
+      # On hold until HashiCorp closes HCSEC-2026-64 (CI incident, 5 Dec 2026).
+      - dependency-name: "hashicorp/setup-terraform"
 
   - package-ecosystem: terraform
     directories:
       - "/bootstrap"
       - "/infra/content-api"
       - "/infra/ingest"
+      - "/infra/account"
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
+    ignore:
+      # On hold until HashiCorp closes HCSEC-2026-64 (CI incident, 5 Dec 2026).
+      - dependency-name: "hashicorp/aws"
