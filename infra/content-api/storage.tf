@@ -60,3 +60,24 @@ resource "aws_s3_bucket_policy" "content" {
   policy     = data.aws_iam_policy_document.content_bucket.json
   depends_on = [aws_s3_bucket_public_access_block.content]
 }
+
+# Keep the live version of each page. Replaced versions stay 30 days for rollback, then expire.
+resource "aws_s3_bucket_lifecycle_configuration" "content" {
+  bucket = aws_s3_bucket.content.id
+
+  rule {
+    id     = "expire-replaced-versions"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.content]
+}
