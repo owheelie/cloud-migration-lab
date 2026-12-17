@@ -69,6 +69,8 @@ resource "aws_iam_role_policy" "worker" {
 }
 
 resource "aws_lambda_function" "worker" {
+  #checkov:skip=CKV_AWS_116:Fed by SQS, which has its own dead-letter queue. A Lambda dead-letter queue only applies to async calls.
+  #checkov:skip=CKV_AWS_115:Concurrency is capped at 2 by the SQS event source mapping.
   function_name    = "${local.name}-worker"
   role             = aws_iam_role.worker.arn
   runtime          = "nodejs22.x"

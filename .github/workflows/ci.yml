@@ -80,3 +80,13 @@ jobs:
         run: pipx run zizmor==1.33.1 --format=github .github/
         env:
           GH_TOKEN: ${{ github.token }} # read-only, lets zizmor check pinned SHAs and known-bad actions
+
+  checkov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan Terraform with Checkov
+        run: pipx run checkov==3.4.8 --config-file .checkov.yaml
