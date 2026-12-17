@@ -1,0 +1,29 @@
+# Checkov settings, used by CI and for local runs:
+#   pipx run checkov==3.4.8 --config-file .checkov.yaml
+# Every skipped check is a decision, with the reason next to it. Checks that only
+# apply to one resource are skipped inside that resource instead, so they stay
+# active for anything new.
+directory:
+  - .
+framework:
+  - terraform
+compact: true
+quiet: true
+skip-download: true
+skip-check:
+  # Customer-managed KMS keys. Everything is already encrypted with AWS-managed
+  # keys; a customer key costs about $1 a month each and guards against a threat
+  # this lab doesn't have.
+  - CKV_AWS_145 # S3 buckets
+  - CKV_AWS_158 # CloudWatch log groups
+  - CKV_AWS_173 # Lambda environment variables (bucket names only, no secrets)
+  - CKV_AWS_26 # SNS topic. CloudWatch alarms can't publish to a topic on the AWS-managed aws/sns key, so this needs a customer key too.
+  # Cost and scope
+  - CKV_AWS_144 # Cross-region replication. The account is limited to us-east-2.
+  - CKV_AWS_18 # S3 server access logs. API access logs already record who reads content.
+  - CKV_AWS_117 # Lambda in a VPC. Both functions only call S3 and SQS through IAM; a VPC would need a NAT gateway or endpoints.
+  - CKV_AWS_338 # One-year log retention. Lab logs are kept for 7 days on purpose.
+  - CKV_AWS_272 # Lambda code signing. Planned with the Jenkins build pipeline.
+  - CKV2_AWS_62 # S3 event notifications. Only the landing bucket needs them, and it has them.
+  # Temporary
+  - CKV_AWS_50 # X-Ray tracing. Comes in the next pull request; remove this line then.

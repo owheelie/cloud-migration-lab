@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "landing" {
+  #checkov:skip=CKV_AWS_21:Temporary drop zone. Uploads are copied to the versioned content bucket and expire after 7 days.
   bucket = "cml-landing-${local.suffix}"
 
   # Uploads are transient; lets `terraform destroy` remove the bucket with its objects.

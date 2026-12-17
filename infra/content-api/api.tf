@@ -11,6 +11,7 @@ resource "aws_apigatewayv2_integration" "content_api" {
 }
 
 resource "aws_apigatewayv2_route" "get_content" {
+  #checkov:skip=CKV_AWS_309:Public, read-only content by design. The stage is throttled and every request is logged.
   api_id    = aws_apigatewayv2_api.this.id
   route_key = "GET /api/content/{slug}"
   target    = "integrations/${aws_apigatewayv2_integration.content_api.id}"

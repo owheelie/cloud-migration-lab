@@ -10,6 +10,8 @@ resource "aws_cloudwatch_log_group" "lambda" {
 }
 
 resource "aws_lambda_function" "content_api" {
+  #checkov:skip=CKV_AWS_116:Called synchronously by API Gateway. A Lambda dead-letter queue only applies to async calls.
+  #checkov:skip=CKV_AWS_115:Concurrency is capped by API Gateway throttling (10 requests a second, bursts of 20).
   function_name    = local.name
   role             = aws_iam_role.lambda.arn
   runtime          = "nodejs22.x"
