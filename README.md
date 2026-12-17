@@ -99,10 +99,11 @@ After cloning, run `pre-commit install` once to turn on the secret check.
 | `bootstrap/` | S3 bucket for Terraform state, applied once per account |
 | `infra/content-api/` | Content API: private bucket, IAM role, Lambda, HTTP API |
 | `infra/ingest/` | Ingest pipeline: landing bucket, SQS queue and dead-letter queue, worker Lambda, alarm |
-| `infra/account/` | Account-wide guardrails: monthly budget alert |
+| `infra/account/` | Account-wide guardrails: monthly budget and cost anomaly alerts |
 | `services/content-api/` | TypeScript handler, tests and build script |
 | `services/ingest-worker/` | TypeScript worker, tests and build script |
-| `docs/` | Architecture diagram and the code that draws it |
+| `scripts/` | Read-only checks: costs, unexpected services, tag coverage |
+| `docs/` | Architecture diagram and the code that draws it, [how the Terraform is organized](docs/terraform.md), [costs](docs/costs.md) |
 | `docs/runbooks/` | What to do when something breaks |
 | `.github/` | CI and Dependabot settings |
 
