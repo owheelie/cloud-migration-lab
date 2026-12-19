@@ -84,11 +84,15 @@ npm run build
 Infrastructure is split into stacks with separate state. Apply `bootstrap/` once per account, then the others:
 
 ~~~bash
+export AWS_PROFILE=eml                  # your AWS CLI profile
+export TF_VAR_aws_account_id=$(aws sts get-caller-identity --query Account --output text)
 cd infra/content-api
 cp backend.hcl.example backend.hcl   # add your state bucket
 terraform init -backend-config=backend.hcl
 terraform plan
 ~~~
+
+Each stack only runs against the account in `TF_VAR_aws_account_id`, so a shell pointed at the wrong account fails before anything is planned.
 
 After cloning, run `pre-commit install` once to turn on the secret check.
 

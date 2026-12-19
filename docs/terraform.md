@@ -22,6 +22,10 @@ Apply order matters once, on a new account: `bootstrap/` first, then `infra/cont
 - The bucket name contains the account ID, so it lives in a git-ignored `backend.hcl`. Each stack has a committed `backend.hcl.example` to copy.
 - Every stack commits its `.terraform.lock.hcl`, so CI and my machine install exactly the same provider builds.
 
+## Credentials
+
+No stack names a profile or holds keys. Terraform takes credentials from the environment: `AWS_PROFILE` with short-lived role credentials on my machine, and OIDC in CI. Every provider also sets `allowed_account_ids` from `TF_VAR_aws_account_id`, so a shell signed in to the wrong account stops with an error instead of planning against it.
+
 ## Names and tags
 
 - Everything starts with `cml-`. Bucket names end with the account ID and region, which come from data sources rather than the code.

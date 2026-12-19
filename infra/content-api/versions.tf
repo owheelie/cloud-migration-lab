@@ -22,8 +22,11 @@ terraform {
 }
 
 provider "aws" {
-  region  = "us-east-2"
-  profile = "eml"
+  region = "us-east-2"
+
+  # Credentials come from the environment: AWS_PROFILE on my machine, OIDC in CI.
+  # Refuse to run against any account but this one.
+  allowed_account_ids = [var.aws_account_id]
 
   default_tags {
     tags = {
