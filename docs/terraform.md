@@ -72,4 +72,3 @@ The layout is ready for more. A second environment would get its own state keys 
 ## Not automated yet
 
 - `terraform apply` runs from my machine with short-lived role credentials. Running the plan in CI, with a read-only role that GitHub signs into through OIDC, is next.
-- Checkov runs by hand. It goes into CI next, with every skipped check written down with its reason.
