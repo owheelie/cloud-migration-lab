@@ -25,5 +25,3 @@ skip-check:
   - CKV_AWS_338 # One-year log retention. Lab logs are kept for 7 days on purpose.
   - CKV_AWS_272 # Lambda code signing. Planned with the Jenkins build pipeline.
   - CKV2_AWS_62 # S3 event notifications. Only the landing bucket needs them, and it has them.
-  # Temporary
-  - CKV_AWS_50 # X-Ray tracing. Comes in the next pull request; remove this line then.

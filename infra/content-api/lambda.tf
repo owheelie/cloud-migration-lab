@@ -28,5 +28,10 @@ resource "aws_lambda_function" "content_api" {
     }
   }
 
+  # Active tracing: every invocation shows up in X-Ray, split into startup and handler time.
+  tracing_config {
+    mode = "Active"
+  }
+
   depends_on = [aws_cloudwatch_log_group.lambda, aws_iam_role_policy.lambda]
 }

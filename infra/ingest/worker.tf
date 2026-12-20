@@ -60,6 +60,13 @@ data "aws_iam_policy_document" "worker_permissions" {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${aws_cloudwatch_log_group.worker.arn}:*"]
   }
+
+  # Lets Lambda send trace data. X-Ray has no resource-level permissions, so this has to be "*".
+  statement {
+    sid       = "SendTraces"
+    actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "worker" {
@@ -85,6 +92,11 @@ resource "aws_lambda_function" "worker" {
     variables = {
       CONTENT_BUCKET = data.aws_s3_bucket.content.bucket
     }
+  }
+
+  # Active tracing: every invocation shows up in X-Ray, split into startup and handler time.
+  tracing_config {
+    mode = "Active"
   }
 
   depends_on = [aws_cloudwatch_log_group.worker, aws_iam_role_policy.worker]
